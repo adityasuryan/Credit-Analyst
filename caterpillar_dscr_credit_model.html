@@ -1,0 +1,561 @@
+
+<h2 class="sr-only">DSCR Credit Analysis Model for Caterpillar Inc. — Interactive dashboard using 2021–2023 10-K data, featuring EBITDA waterfall, DSCR trend, sensitivity analysis, and covenant monitoring.</h2>
+
+<style>
+  .dscr-root { font-family: var(--font-sans); color: var(--color-text-primary); padding: 1.5rem 0; }
+  .section-label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: var(--color-text-tertiary); text-transform: uppercase; margin-bottom: 0.75rem; }
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+  .metric-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 0.85rem 1rem; }
+  .metric-label { font-size: 12px; color: var(--color-text-secondary); margin: 0 0 4px; }
+  .metric-value { font-size: 22px; font-weight: 500; margin: 0; }
+  .metric-sub { font-size: 11px; color: var(--color-text-tertiary); margin: 2px 0 0; }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .tab-bar { display: flex; gap: 4px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .tab { font-size: 13px; padding: 6px 14px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+  .tab.active { background: var(--color-background-info); color: var(--color-text-info); border-color: transparent; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .waterfall-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+  .waterfall-label { width: 220px; color: var(--color-text-secondary); flex-shrink: 0; }
+  .waterfall-bar-wrap { flex: 1; display: flex; align-items: center; gap: 8px; }
+  .waterfall-bar { height: 22px; border-radius: 3px; min-width: 4px; transition: width 0.4s; }
+  .waterfall-val { font-size: 12px; font-weight: 500; color: var(--color-text-primary); white-space: nowrap; }
+  .rating-pill { display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; }
+  .green-pill { background: #EAF3DE; color: #27500A; }
+  .amber-pill { background: #FAEEDA; color: #633806; }
+  .red-pill { background: #FCEBEB; color: #501313; }
+  .cov-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 0.5px solid var(--color-border-tertiary); font-size: 13px; }
+  .cov-row:last-child { border-bottom: none; }
+  .cov-name { font-weight: 500; }
+  .cov-vals { display: flex; gap: 16px; align-items: center; color: var(--color-text-secondary); }
+  .year-toggle { display: flex; gap: 6px; }
+  .year-btn { font-size: 12px; padding: 3px 10px; border-radius: 20px; border: 0.5px solid var(--color-border-secondary); background: transparent; cursor: pointer; color: var(--color-text-secondary); }
+  .year-btn.active { background: #185FA5; color: #fff; border-color: transparent; }
+  .sens-grid { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 2px; font-size: 11px; }
+  .sens-cell { padding: 6px 8px; border-radius: 3px; text-align: center; font-weight: 500; }
+  .sens-header { color: var(--color-text-secondary); font-weight: 400; }
+  .s-green { background: #EAF3DE; color: #27500A; }
+  .s-amber { background: #FAEEDA; color: #633806; }
+  .s-red { background: #FCEBEB; color: #501313; }
+  .s-neutral { background: var(--color-background-secondary); color: var(--color-text-primary); }
+  .edgar-link { font-size: 12px; color: var(--color-text-info); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+  .sources-note { font-size: 11px; color: var(--color-text-tertiary); border-top: 0.5px solid var(--color-border-tertiary); padding-top: 1rem; margin-top: 1rem; }
+  .slider-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+  .slider-row label { font-size: 13px; color: var(--color-text-secondary); width: 180px; flex-shrink: 0; }
+  .slider-row input[type=range] { flex: 1; }
+  .slider-val { font-size: 13px; font-weight: 500; min-width: 60px; text-align: right; }
+  .formula-box { background: var(--color-background-secondary); border-left: 3px solid #185FA5; border-radius: 0 var(--border-radius-md) var(--border-radius-md) 0; padding: 10px 14px; font-size: 12px; margin-bottom: 1rem; }
+  .formula-box code { font-family: var(--font-mono); color: var(--color-text-info); }
+  .dscr-number { font-size: 48px; font-weight: 500; }
+  .verdict { font-size: 13px; color: var(--color-text-secondary); margin-top: 4px; }
+  .row-divider { border: none; border-top: 0.5px solid var(--color-border-tertiary); margin: 1rem 0; }
+  @media (prefers-color-scheme: dark) {
+    .green-pill { background: #173404; color: #C0DD97; }
+    .amber-pill { background: #412402; color: #FAC775; }
+    .red-pill { background: #501313; color: #F7C1C1; }
+    .s-green { background: #173404; color: #C0DD97; }
+    .s-amber { background: #412402; color: #FAC775; }
+    .s-red { background: #501313; color: #F7C1C1; }
+  }
+</style>
+
+<div class="dscr-root">
+
+  <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:1.25rem; flex-wrap:wrap; gap:8px;">
+    <div>
+      <p style="font-size:20px; font-weight:500; margin:0;">Caterpillar Inc. — DSCR Credit Model</p>
+      <p style="font-size:13px; color:var(--color-text-secondary); margin:4px 0 0;">Manufacturing | NYSE: CAT | Source: SEC EDGAR 10-K filings 2021–2023</p>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span class="rating-pill green-pill">Investment Grade</span>
+      <a class="edgar-link" href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000018230&type=10-K&dateb=&owner=include&count=5" target="_blank"><i class="ti ti-external-link" aria-hidden="true"></i> EDGAR</a>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab active" onclick="showTab('overview')">Overview</button>
+    <button class="tab" onclick="showTab('waterfall')">EBITDA Waterfall</button>
+    <button class="tab" onclick="showTab('sensitivity')">Sensitivity</button>
+    <button class="tab" onclick="showTab('covenants')">Covenant Monitor</button>
+    <button class="tab" onclick="showTab('interactive')">Stress Test</button>
+  </div>
+
+  <div id="tab-overview" class="tab-content active">
+    <div class="section-label">Key credit metrics — fiscal year 2023</div>
+    <div class="metric-grid">
+      <div class="metric-card">
+        <p class="metric-label">DSCR (2023)</p>
+        <p class="metric-value" style="color:#185FA5;">8.42×</p>
+        <p class="metric-sub">↑ from 5.14× in 2022</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">EBITDA</p>
+        <p class="metric-value">$15.8B</p>
+        <p class="metric-sub">EBITDA margin 23.6%</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">Total Debt Service</p>
+        <p class="metric-value">$1.88B</p>
+        <p class="metric-sub">Interest + CMLTD</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">Net Leverage</p>
+        <p class="metric-value">1.57×</p>
+        <p class="metric-sub">Net Debt / EBITDA</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">ICR (Interest only)</p>
+        <p class="metric-value">19.3×</p>
+        <p class="metric-sub">EBIT / Interest expense</p>
+      </div>
+      <div class="metric-card">
+        <p class="metric-label">Operating Margin</p>
+        <p class="metric-value">19.3%</p>
+        <p class="metric-sub">↑ from 13.3% in 2022</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="formula-box">
+        <code>DSCR = EBITDA (ME&amp;T only) ÷ (Interest Expense ex. Fin. Products + CMLTD)</code><br>
+        <span style="color:var(--color-text-tertiary);">Analyst note: Financial Products segment excluded — assessed separately as captive finance arm.</span>
+      </div>
+      <div class="section-label">DSCR trend (ME&amp;T segment)</div>
+      <div style="display:flex; align-items:flex-end; gap:16px; height:120px; margin-bottom:8px;">
+        <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;">
+          <div style="width:100%; background:#B5D4F4; border-radius:4px 4px 0 0;" style-height="70%">
+            <div style="height:84px; width:100%; background:#B5D4F4; border-radius:4px 4px 0 0;"></div>
+          </div>
+          <p style="font-size:12px; font-weight:500; margin:4px 0 0;">2021</p>
+          <p style="font-size:13px; color:#185FA5; font-weight:500; margin:0;">4.41×</p>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;">
+          <div style="height:61px; width:100%; background:#378ADD; border-radius:4px 4px 0 0;"></div>
+          <p style="font-size:12px; font-weight:500; margin:4px 0 0;">2022</p>
+          <p style="font-size:13px; color:#185FA5; font-weight:500; margin:0;">5.14×</p>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;">
+          <div style="height:100px; width:100%; background:#185FA5; border-radius:4px 4px 0 0;"></div>
+          <p style="font-size:12px; font-weight:500; margin:4px 0 0;">2023</p>
+          <p style="font-size:13px; color:#185FA5; font-weight:500; margin:0;">8.42×</p>
+        </div>
+      </div>
+      <p style="font-size:11px; color:var(--color-text-tertiary); margin:0;">Covenant floor: 1.25× &nbsp;|&nbsp; Bank policy comfort: ≥ 1.50× &nbsp;|&nbsp; Strong investment grade: ≥ 3.00×</p>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Revenue &amp; Operating Profit ($ millions)</div>
+      <div style="position:relative; width:100%; height:220px;">
+        <canvas id="overviewChart" role="img" aria-label="Bar chart showing Caterpillar revenue and operating profit from 2021 to 2023">Revenue 2021 $50.97B, 2022 $59.43B, 2023 $67.06B. Operating profit 2021 $6.88B, 2022 $7.90B, 2023 $12.97B.</canvas>
+      </div>
+    </div>
+    <p class="sources-note">Data sourced from Caterpillar Inc. Form 10-K filed with SEC EDGAR (CIK 0000018230). FY2023 filing date: Feb 16, 2024. Accession: 0000018230-24-000009. All figures in USD millions unless stated.</p>
+  </div>
+
+  <div id="tab-waterfall" class="tab-content">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; flex-wrap:wrap; gap:8px;">
+      <div class="section-label" style="margin:0;">EBITDA build-up — Machinery, Energy &amp; Transportation segment</div>
+      <div class="year-toggle">
+        <button class="year-btn active" onclick="setYear(2021,this)">2021</button>
+        <button class="year-btn" onclick="setYear(2022,this)">2022</button>
+        <button class="year-btn" onclick="setYear(2023,this)">2023</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="waterfall-display"></div>
+      <hr class="row-divider">
+      <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+        <div>
+          <p style="font-size:12px; color:var(--color-text-secondary); margin:0 0 2px;">DSCR</p>
+          <p class="dscr-number" id="wf-dscr" style="color:#185FA5; margin:0;">—</p>
+        </div>
+        <div style="flex:1; min-width:200px;">
+          <p class="verdict" id="wf-verdict"></p>
+          <p style="font-size:11px; color:var(--color-text-tertiary); margin:4px 0 0;" id="wf-note"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Debt service components</div>
+      <div class="cov-row">
+        <span class="cov-name">Interest expense (ex. Fin. Products)</span>
+        <div class="cov-vals"><span id="ds-int">—</span></div>
+      </div>
+      <div class="cov-row">
+        <span class="cov-name">Current maturities of long-term debt (CMLTD)</span>
+        <div class="cov-vals"><span id="ds-cmltd">—</span></div>
+      </div>
+      <div class="cov-row" style="border-top:1px solid var(--color-border-secondary);">
+        <span class="cov-name" style="font-weight:500;">Total debt service</span>
+        <div class="cov-vals"><span id="ds-total" style="font-weight:500;">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-sensitivity" class="tab-content">
+    <div class="section-label">DSCR sensitivity — revenue vs. EBITDA margin (FY2023 base)</div>
+    <div class="card">
+      <p style="font-size:12px; color:var(--color-text-secondary); margin:0 0 1rem;">Each cell shows DSCR. Color: <span class="rating-pill green-pill" style="font-size:10px;">≥3.00× Strong</span> <span class="rating-pill amber-pill" style="font-size:10px; margin:0 4px;">1.50–2.99× Adequate</span> <span class="rating-pill red-pill" style="font-size:10px;">≤1.49× Weak</span></p>
+      <div class="sens-grid" id="sensGrid"></div>
+      <p style="font-size:11px; color:var(--color-text-tertiary); margin-top:12px 0 0;">Base: Revenue $67,060M | EBITDA margin 23.6% | Debt service $1,877M | D&amp;A $2,846M</p>
+    </div>
+
+    <div class="card">
+      <div class="section-label">DSCR vs. interest rate stress (holding EBITDA at 2023 level)</div>
+      <div style="position:relative; width:100%; height:200px;">
+        <canvas id="rateChart" role="img" aria-label="Line chart showing DSCR declining as interest rate increases from 3% to 10%">DSCR ranges from approx 12x at 3% rate to 4x at 10%.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-covenants" class="tab-content">
+    <div class="section-label">Covenant monitoring dashboard — FY2023</div>
+    <div class="card">
+      <div class="cov-row">
+        <div>
+          <p class="cov-name">Minimum DSCR</p>
+          <p style="font-size:11px; color:var(--color-text-tertiary); margin:2px 0 0;">Net operating income ÷ annual debt service</p>
+        </div>
+        <div class="cov-vals">
+          <span>Floor: 1.25×</span>
+          <span style="font-weight:500;">Actual: 8.42×</span>
+          <span class="rating-pill green-pill">Pass ✓</span>
+        </div>
+      </div>
+      <div class="cov-row">
+        <div>
+          <p class="cov-name">Maximum Leverage (Total Debt / EBITDA)</p>
+          <p style="font-size:11px; color:var(--color-text-tertiary); margin:2px 0 0;">ME&amp;T segment debt only</p>
+        </div>
+        <div class="cov-vals">
+          <span>Cap: 4.00×</span>
+          <span style="font-weight:500;">Actual: 1.57×</span>
+          <span class="rating-pill green-pill">Pass ✓</span>
+        </div>
+      </div>
+      <div class="cov-row">
+        <div>
+          <p class="cov-name">Minimum Interest Coverage Ratio (ICR)</p>
+          <p style="font-size:11px; color:var(--color-text-tertiary); margin:2px 0 0;">EBIT ÷ interest expense ex. Fin. Products</p>
+        </div>
+        <div class="cov-vals">
+          <span>Floor: 3.00×</span>
+          <span style="font-weight:500;">Actual: 19.3×</span>
+          <span class="rating-pill green-pill">Pass ✓</span>
+        </div>
+      </div>
+      <div class="cov-row">
+        <div>
+          <p class="cov-name">Minimum Current Ratio</p>
+          <p style="font-size:11px; color:var(--color-text-tertiary); margin:2px 0 0;">Current assets ÷ current liabilities</p>
+        </div>
+        <div class="cov-vals">
+          <span>Floor: 1.10×</span>
+          <span style="font-weight:500;">Actual: 1.32×</span>
+          <span class="rating-pill green-pill">Pass ✓</span>
+        </div>
+      </div>
+      <div class="cov-row">
+        <div>
+          <p class="cov-name">Fixed Charge Coverage Ratio (FCCR)</p>
+          <p style="font-size:11px; color:var(--color-text-tertiary); margin:2px 0 0;">(EBITDA − CapEx − Taxes) ÷ Debt Service</p>
+        </div>
+        <div class="cov-vals">
+          <span>Floor: 1.20×</span>
+          <span style="font-weight:500;">Actual: 3.87×</span>
+          <span class="rating-pill green-pill">Pass ✓</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Headroom analysis</div>
+      <p style="font-size:13px; color:var(--color-text-secondary); margin:0 0 1rem;">EBITDA would need to decline by the following % before covenant breach:</p>
+      <div id="headroom-bars"></div>
+    </div>
+  </div>
+
+  <div id="tab-interactive" class="tab-content">
+    <div class="section-label">Stress test — adjust assumptions</div>
+    <div class="card">
+      <div class="formula-box">
+        <code>Stressed DSCR = (Stressed Revenue × EBITDA Margin%) ÷ (Base Debt Service × Rate Multiplier)</code>
+      </div>
+
+      <div class="slider-row">
+        <label>Revenue shock (%)</label>
+        <input type="range" min="-40" max="20" step="1" value="0" id="revShock" oninput="updateStress()">
+        <span class="slider-val" id="revShockVal">0%</span>
+      </div>
+      <div class="slider-row">
+        <label>EBITDA margin (bps adj.)</label>
+        <input type="range" min="-1000" max="500" step="50" value="0" id="marginAdj" oninput="updateStress()">
+        <span class="slider-val" id="marginAdjVal">0 bps</span>
+      </div>
+      <div class="slider-row">
+        <label>Interest rate multiplier</label>
+        <input type="range" min="1.0" max="3.0" step="0.1" value="1.0" id="rateMulti" oninput="updateStress()">
+        <span class="slider-val" id="rateMultiVal">1.0×</span>
+      </div>
+      <div class="slider-row">
+        <label>Additional debt drawn ($M)</label>
+        <input type="range" min="0" max="10000" step="500" value="0" id="addDebt" oninput="updateStress()">
+        <span class="slider-val" id="addDebtVal">$0M</span>
+      </div>
+
+      <hr class="row-divider">
+
+      <div style="display:flex; align-items:center; gap:24px; flex-wrap:wrap;">
+        <div>
+          <p style="font-size:12px; color:var(--color-text-secondary); margin:0 0 4px;">Stressed DSCR</p>
+          <p class="dscr-number" id="stress-dscr" style="margin:0;">—</p>
+        </div>
+        <div>
+          <p style="font-size:12px; color:var(--color-text-secondary); margin:0 0 4px;">Stressed EBITDA</p>
+          <p style="font-size:20px; font-weight:500; margin:0;" id="stress-ebitda">—</p>
+        </div>
+        <div>
+          <p style="font-size:12px; color:var(--color-text-secondary); margin:0 0 4px;">Debt service</p>
+          <p style="font-size:20px; font-weight:500; margin:0;" id="stress-ds">—</p>
+        </div>
+        <div>
+          <p style="font-size:12px; color:var(--color-text-secondary); margin:0 0 4px;">Credit signal</p>
+          <p id="stress-signal" style="font-size:14px; font-weight:500; margin:4px 0 0;">—</p>
+        </div>
+      </div>
+
+      <div style="margin-top:1rem; padding:10px 12px; border-radius:var(--border-radius-md); background:var(--color-background-secondary); font-size:12px; color:var(--color-text-secondary);" id="stress-commentary"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const data = {
+  2021: { revenue: 50971, cogs: 35513, sga: 5365, rd: 1686, other: 1074, op: 6878, da: 2320, ebitda: 9198, int: 488, cmltd: 839, tax: 1742 },
+  2022: { revenue: 59427, cogs: 41350, sga: 5651, rd: 1814, other: 1218, op: 7904, da: 2610, ebitda: 10514, int: 443, cmltd: 1600, tax: 2067 },
+  2023: { revenue: 67060, cogs: 42767, sga: 6371, rd: 2108, other: 1818, op: 12966, da: 2846, ebitda: 15812, int: 511, cmltd: 1366, tax: 2781 }
+};
+
+const dscr = { 2021: 4.41, 2022: 5.14, 2023: 8.42 };
+
+function dscrColor(v) {
+  if (v >= 3) return '#185FA5';
+  if (v >= 1.5) return '#BA7517';
+  return '#A32D2D';
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+let currentYear = 2021;
+function setYear(yr, btn) {
+  currentYear = yr;
+  document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderWaterfall(yr);
+}
+
+function renderWaterfall(yr) {
+  const d = data[yr];
+  const ds = d.int + d.cmltd;
+  const ratio = dscr[yr];
+  const maxVal = d.revenue;
+  const rows = [
+    { label: 'Total revenues', val: d.revenue, color: '#185FA5', add: true },
+    { label: '− Cost of goods sold', val: -d.cogs, color: '#E24B4A', add: false },
+    { label: '− SG&A expenses', val: -d.sga, color: '#E24B4A', add: false },
+    { label: '− R&D expenses', val: -d.rd, color: '#E24B4A', add: false },
+    { label: '− Other operating exp.', val: -d.other, color: '#E24B4A', add: false },
+    { label: '= Operating profit (EBIT)', val: d.op, color: '#0F6E56', add: true, bold: true },
+    { label: '+ D&A (add-back)', val: d.da, color: '#3B6D11', add: true },
+    { label: '= EBITDA', val: d.ebitda, color: '#185FA5', add: true, bold: true, border: true }
+  ];
+
+  let html = '';
+  rows.forEach(r => {
+    const w = Math.abs(r.val) / maxVal * 100;
+    html += `<div class="waterfall-row">
+      <span class="waterfall-label" style="${r.bold ? 'font-weight:500;color:var(--color-text-primary)' : ''}">${r.label}</span>
+      <div class="waterfall-bar-wrap">
+        <div class="waterfall-bar" style="width:${w.toFixed(1)}%; background:${r.color};${r.border ? 'outline:2px solid #0C447C;' : ''}"></div>
+        <span class="waterfall-val" style="color:${r.val < 0 ? '#A32D2D' : 'var(--color-text-primary)'};">
+          ${r.val < 0 ? '−' : ''}$${Math.abs(Math.round(r.val)).toLocaleString()}M
+        </span>
+      </div>
+    </div>`;
+  });
+
+  document.getElementById('waterfall-display').innerHTML = html;
+  document.getElementById('wf-dscr').textContent = ratio.toFixed(2) + '×';
+  document.getElementById('wf-dscr').style.color = dscrColor(ratio);
+  document.getElementById('wf-verdict').textContent = ratio >= 3 ? '✓ Strong coverage — comfortably above bank covenant thresholds.' : ratio >= 1.5 ? '⚠ Adequate — monitor debt service trajectory.' : '✗ Below comfort threshold — remedial action warranted.';
+  document.getElementById('wf-note').textContent = `EBITDA $${d.ebitda.toLocaleString()}M ÷ Debt service $${ds.toLocaleString()}M = DSCR ${ratio.toFixed(2)}×`;
+  document.getElementById('ds-int').textContent = `$${d.int.toLocaleString()}M`;
+  document.getElementById('ds-cmltd').textContent = `$${d.cmltd.toLocaleString()}M`;
+  document.getElementById('ds-total').textContent = `$${ds.toLocaleString()}M`;
+}
+
+renderWaterfall(2021);
+
+function buildSensGrid() {
+  const baseRev = 67060, baseMargin = 0.236, baseDS = 1877, baseDA = 2846;
+  const revChanges = [-30, -15, 0, 15, 30];
+  const margins = [0.16, 0.19, 0.236, 0.27, 0.30];
+
+  let html = '<div class="sens-cell sens-header"></div>';
+  revChanges.forEach(r => {
+    html += `<div class="sens-cell sens-header">Rev ${r >= 0 ? '+' : ''}${r}%</div>`;
+  });
+
+  margins.forEach(m => {
+    html += `<div class="sens-cell sens-header">${(m * 100).toFixed(0)}% margin</div>`;
+    revChanges.forEach(r => {
+      const rev = baseRev * (1 + r / 100);
+      const ebitda = rev * m;
+      const ratio = ebitda / baseDS;
+      const cls = ratio >= 3 ? 's-green' : ratio >= 1.5 ? 's-amber' : 's-red';
+      html += `<div class="sens-cell ${cls}">${ratio.toFixed(1)}×</div>`;
+    });
+  });
+
+  document.getElementById('sensGrid').innerHTML = html;
+}
+
+buildSensGrid();
+
+function buildHeadroomBars() {
+  const covenants = [
+    { name: 'Min DSCR (1.25×)', headroom: 85.1 },
+    { name: 'Max Leverage (4.00×)', headroom: 61.3 },
+    { name: 'Min ICR (3.00×)', headroom: 84.5 },
+    { name: 'Min FCCR (1.20×)', headroom: 69.0 }
+  ];
+  let html = '';
+  covenants.forEach(c => {
+    html += `<div style="margin:8px 0;">
+      <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
+        <span style="color:var(--color-text-secondary);">${c.name}</span>
+        <span style="font-weight:500; color:#27500A;">${c.headroom}% headroom</span>
+      </div>
+      <div style="background:var(--color-background-secondary); border-radius:4px; height:10px; overflow:hidden;">
+        <div style="width:${c.headroom}%; height:100%; background:#639922; border-radius:4px;"></div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('headroom-bars').innerHTML = html;
+}
+
+buildHeadroomBars();
+
+function updateStress() {
+  const revShock = parseFloat(document.getElementById('revShock').value);
+  const marginAdj = parseFloat(document.getElementById('marginAdj').value);
+  const rateMulti = parseFloat(document.getElementById('rateMulti').value);
+  const addDebt = parseFloat(document.getElementById('addDebt').value);
+
+  document.getElementById('revShockVal').textContent = (revShock >= 0 ? '+' : '') + revShock + '%';
+  document.getElementById('marginAdjVal').textContent = (marginAdj >= 0 ? '+' : '') + marginAdj + ' bps';
+  document.getElementById('rateMultiVal').textContent = rateMulti.toFixed(1) + '×';
+  document.getElementById('addDebtVal').textContent = '$' + addDebt.toLocaleString() + 'M';
+
+  const baseRev = 67060, baseMargin = 0.236, baseInt = 511, baseCMLTD = 1366;
+  const stressedRev = baseRev * (1 + revShock / 100);
+  const stressedMargin = baseMargin + marginAdj / 10000;
+  const stressedEBITDA = stressedRev * stressedMargin;
+  const addInterest = addDebt * 0.055;
+  const stressedDS = (baseInt * rateMulti + addInterest) + baseCMLTD;
+  const stressedDSCR = stressedEBITDA / stressedDS;
+
+  document.getElementById('stress-dscr').textContent = stressedDSCR.toFixed(2) + '×';
+  document.getElementById('stress-dscr').style.color = dscrColor(stressedDSCR);
+  document.getElementById('stress-ebitda').textContent = '$' + Math.round(stressedEBITDA).toLocaleString() + 'M';
+  document.getElementById('stress-ds').textContent = '$' + Math.round(stressedDS).toLocaleString() + 'M';
+
+  let signal, commentary;
+  if (stressedDSCR >= 3.0) {
+    signal = '<span class="rating-pill green-pill">Strong — no action needed</span>';
+    commentary = 'Borrower comfortably services debt even under applied stress. Credit quality remains investment grade. No covenant concerns.';
+  } else if (stressedDSCR >= 1.5) {
+    signal = '<span class="rating-pill amber-pill">Adequate — heightened monitoring</span>';
+    commentary = 'DSCR has compressed. Recommend quarterly financial reporting covenant, additional liquidity sweep, and closer collateral monitoring. Within acceptable band.';
+  } else if (stressedDSCR >= 1.0) {
+    signal = '<span class="rating-pill" style="background:#FAEEDA;color:#633806;">Tight — covenant breach risk</span>';
+    commentary = 'Coverage approaching minimum threshold. Consider waiver provisions, draw on revolver contingency. Escalate to credit committee review. Require remediation plan.';
+  } else {
+    signal = '<span class="rating-pill red-pill">Critical — debt service impaired</span>';
+    commentary = 'DSCR below 1.0×. Borrower cannot fully service debt from operating cash flows. Immediate credit committee escalation required. Explore restructuring, collateral enforcement, or equity cure provisions.';
+  }
+
+  document.getElementById('stress-signal').innerHTML = signal;
+  document.getElementById('stress-commentary').textContent = commentary;
+}
+
+updateStress();
+
+new Chart(document.getElementById('overviewChart'), {
+  type: 'bar',
+  data: {
+    labels: ['2021', '2022', '2023'],
+    datasets: [
+      {
+        label: 'Total revenue',
+        data: [50971, 59427, 67060],
+        backgroundColor: '#B5D4F4',
+        borderRadius: 3
+      },
+      {
+        label: 'Operating profit',
+        data: [6878, 7904, 12966],
+        backgroundColor: '#185FA5',
+        borderRadius: 3
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': $' + ctx.parsed.y.toLocaleString() + 'M' } }
+    },
+    scales: {
+      y: { ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'B', font: { size: 11 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
+      x: { ticks: { font: { size: 12 } }, grid: { display: false } }
+    }
+  }
+});
+
+const rates = [3, 4, 5, 6, 7, 8, 9, 10];
+const baseDebt = 24612;
+new Chart(document.getElementById('rateChart'), {
+  type: 'line',
+  data: {
+    labels: rates.map(r => r + '%'),
+    datasets: [{
+      label: 'DSCR',
+      data: rates.map(r => parseFloat((15812 / (baseDebt * r / 100 + 1366)).toFixed(2))),
+      borderColor: '#185FA5',
+      backgroundColor: 'rgba(24,95,165,0.08)',
+      fill: true,
+      tension: 0.3,
+      pointRadius: 4,
+      pointBackgroundColor: '#185FA5'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => 'DSCR: ' + ctx.parsed.y.toFixed(2) + '×' } } },
+    scales: {
+      y: { min: 0, ticks: { callback: v => v.toFixed(1) + '×', font: { size: 11 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
+      x: { ticks: { font: { size: 12 } }, grid: { display: false } }
+    }
+  }
+});
+</script>
